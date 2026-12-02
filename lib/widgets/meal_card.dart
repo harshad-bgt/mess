@@ -7,6 +7,9 @@ class MealCard extends StatelessWidget {
   final MealType type;
   final bool isMarked;
   final ValueChanged<bool?> onChanged;
+  final VoidCallback? onEdit;
+  final String? mealTypeLabel;
+  final bool isUnspecifiedLegacy;
   final bool compact;
 
   const MealCard({
@@ -14,6 +17,9 @@ class MealCard extends StatelessWidget {
     required this.type,
     required this.isMarked,
     required this.onChanged,
+    this.onEdit,
+    this.mealTypeLabel,
+    this.isUnspecifiedLegacy = false,
     this.compact = false,
   });
 
@@ -21,16 +27,23 @@ class MealCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool isAfternoon = type == MealType.afternoon;
     final String title = isAfternoon ? 'Afternoon Meal' : 'Evening Meal';
-    final String subtitle = isAfternoon ? 'Lunch • 1:00 PM - 3:00 PM' : 'Dinner • 7:30 PM - 9:30 PM';
-    final IconData iconData = isAfternoon ? Icons.wb_sunny_rounded : Icons.nightlight_round;
+    final String subtitle =
+        isAfternoon ? 'Lunch • 1:00 PM - 3:00 PM' : 'Dinner • 7:30 PM - 9:30 PM';
+    final IconData iconData =
+        isAfternoon ? Icons.wb_sunny_rounded : Icons.nightlight_round;
     final Color iconColor = isAfternoon ? AppColors.afternoon : AppColors.evening;
-    final Color activeBorder = isAfternoon ? AppColors.afternoon : AppColors.evening;
-    final Color activeBg = isAfternoon ? AppColors.afternoonBg : AppColors.eveningBg;
+    final Color activeBorder =
+        isAfternoon ? AppColors.afternoon : AppColors.evening;
+    final Color activeBg =
+        isAfternoon ? AppColors.afternoonBg : AppColors.eveningBg;
+
+    final VoidCallback cardTapAction =
+        isMarked && onEdit != null ? onEdit! : () => onChanged(!isMarked);
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () => onChanged(!isMarked),
+        onTap: cardTapAction,
         borderRadius: BorderRadius.circular(16),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
@@ -74,13 +87,16 @@ class MealCard extends StatelessWidget {
               ),
               const SizedBox(width: 14),
 
-              // Title & Status
+              // Title, Status & Selected Meal Type
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Row(
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 4,
                       children: [
                         Text(
                           title,
@@ -90,8 +106,7 @@ class MealCard extends StatelessWidget {
                             color: AppColors.textDark,
                           ),
                         ),
-                        if (isMarked) ...[
-                          const SizedBox(width: 8),
+                        if (isMarked)
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 6,
@@ -110,18 +125,60 @@ class MealCard extends StatelessWidget {
                               ),
                             ),
                           ),
-                        ],
                       ],
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      isMarked ? 'Recorded • Tap to unmark' : subtitle,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: isMarked ? AppColors.secondaryDark : AppColors.textMuted,
-                        fontWeight: isMarked ? FontWeight.w600 : FontWeight.w400,
+                    const SizedBox(height: 4),
+                    if (isMarked && mealTypeLabel != null) ...[
+                      Text(
+                        mealTypeLabel!,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: isUnspecifiedLegacy
+                              ? AppColors.warning
+                              : AppColors.primaryDark,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
+                      if (onEdit != null) ...[
+                        const SizedBox(height: 2),
+                        GestureDetector(
+                          onTap: onEdit,
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.edit_outlined,
+                                size: 12,
+                                color: AppColors.primary,
+                              ),
+                              SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  'Tap to change meal type',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ] else
+                      Text(
+                        isMarked ? 'Recorded • Uncheck to clear' : subtitle,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isMarked
+                              ? AppColors.secondaryDark
+                              : AppColors.textMuted,
+                          fontWeight:
+                              isMarked ? FontWeight.w600 : FontWeight.w400,
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -131,7 +188,8 @@ class MealCard extends StatelessWidget {
                 scale: 1.15,
                 child: Checkbox(
                   value: isMarked,
-                  activeColor: isAfternoon ? AppColors.afternoon : AppColors.evening,
+                  activeColor:
+                      isAfternoon ? AppColors.afternoon : AppColors.evening,
                   checkColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(6),

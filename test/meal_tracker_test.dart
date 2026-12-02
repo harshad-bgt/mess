@@ -157,5 +157,71 @@ void main() {
       expect(result.costPerMeal, 60.0);
       expect(result.remainingBalance, 38 * 60.0);
     });
+
+    test('Meal type breakdowns and editing meal type preserves consumed count', () {
+      var meals = [
+        const Meal(
+          mealDate: '2026-12-02',
+          afternoon: true,
+          evening: true,
+          afternoonType: MealFoodType.ricePlate,
+          eveningType: MealFoodType.andaBhurji,
+        ),
+        const Meal(
+          mealDate: '2026-12-03',
+          afternoon: true,
+          evening: false,
+          afternoonType: MealFoodType.other,
+          afternoonCustomName: 'Dal Khichdi',
+        ),
+        const Meal(
+          mealDate: '2026-11-30',
+          afternoon: true,
+          evening: false,
+          afternoonType: null, // Historical unspecified meal
+        ),
+      ];
+
+      final initialResult = MealCalculationService.calculate(
+        meals: meals,
+        settings: settings,
+      );
+
+      expect(initialResult.consumedMeals, 4);
+      expect(initialResult.remainingMeals, 26);
+      expect(initialResult.ricePlateCount, 1);
+      expect(initialResult.andaBhurjiCount, 1);
+      expect(initialResult.otherMealCount, 1);
+      expect(initialResult.unspecifiedMealCount, 1);
+
+      // Edit 2026-12-02 afternoon: Rice Plate -> Anda Bhurji
+      meals[0] = meals[0].copyWith(afternoonType: MealFoodType.andaBhurji);
+
+      final updatedResult = MealCalculationService.calculate(
+        meals: meals,
+        settings: settings,
+      );
+
+      // Total consumed and remaining meals must NOT change when type changes
+      expect(updatedResult.consumedMeals, 4);
+      expect(updatedResult.remainingMeals, 26);
+      expect(updatedResult.ricePlateCount, 0);
+      expect(updatedResult.andaBhurjiCount, 2);
+      expect(updatedResult.otherMealCount, 1);
+
+      // Verify December monthly summary statistics
+      final decSummary = MealCalculationService.calculateMonthSummary(
+        mealsInMonth: meals.where((m) => m.mealDate.startsWith('2026-12')),
+        year: 2026,
+        month: 12,
+        overallRemaining: updatedResult.remainingMeals,
+      );
+
+      expect(decSummary.totalConsumed, 3);
+      expect(decSummary.overallRemaining, 26);
+      expect(decSummary.ricePlateCount, 0);
+      expect(decSummary.andaBhurjiCount, 2);
+      expect(decSummary.otherMealCount, 1);
+    });
   });
 }

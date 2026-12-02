@@ -16,8 +16,9 @@ Developed with **Flutter**, **Dart**, **SQLite (sqflite)**, **Local Notification
   - Total Amount Paid (Default: ₹2,000)
   - Cost Per Meal (Default: ₹66.67)
   - Approximate Remaining Balance in ₹
+  - Consumed Breakdown by Meal Type (`🍚 Rice Plate`, `🍳 Anda Bhurji`, `🍽️ Other`)
 - **Large Circular Progress Ring:** Visualizes percentage of prepaid meals consumed.
-- **Quick Meal Checkboxes:** Immediate toggle for Today's Afternoon (Lunch) and Evening (Dinner) meals.
+- **Quick Meal Selection & Checkboxes:** Immediate toggle for Today's Afternoon (Lunch) and Evening (Dinner) meals with `"What did you eat?"` selection (`🍚 Rice Plate`, `🍳 Anda Bhurji`, `🍽️ Other` with optional custom meal name).
 
 ### 2. Interactive Monthly Calendar (Main Feature)
 - Monthly calendar powered by `table_calendar` with navigation.
@@ -25,10 +26,9 @@ Developed with **Flutter**, **Dart**, **SQLite (sqflite)**, **Local Notification
   - 🟢 **Green Indicator:** Both Afternoon & Evening meals marked.
   - 🟠 **Orange Indicator:** Exactly one meal marked.
   - ⚪ **No Indicator:** No meals recorded.
-- **Date Detail Section:**
-  - Select any date (past, present, or future) to inspect or modify entries.
-  - Two meal cards (☀️ Afternoon, 🌙 Evening) with smooth checkbox toggling.
-  - Immediate SQLite persistence on every tap.
+- **Date Detail & Editing Section:**
+  - Select any date (past, present, or future) to inspect meal types, modify entries, or switch between `Rice Plate`, `Anda Bhurji`, and `Other`.
+  - Two meal cards (☀️ Afternoon, 🌙 Evening) with smooth checkbox toggling, edit controls, and immediate SQLite persistence.
 
 ### 3. Smart Daily Notification & Reminder System
 - **Schedule:**
@@ -40,13 +40,17 @@ Developed with **Flutter**, **Dart**, **SQLite (sqflite)**, **Local Notification
 - **Test Alert Button:** Instant trigger button in Settings to verify device permissions.
 
 ### 4. Meal History & Monthly Summaries
-- Monthly breakdown:
-  - Total Afternoon meals in that month
-  - Total Evening meals in that month
-  - Total meals consumed in that month
-  - Overall remaining package balance
-- Chronological list of recorded days with meal badges and meal count.
-- Tap any entry to jump straight into the Calendar for quick editing.
+- **Monthly Summary Card:**
+  - Total Afternoon meals and Evening meals
+  - Total meals consumed and Overall remaining meals
+  - Meal-type breakdown (`🍚 Rice Plate`, `🍳 Anda Bhurji`, `🍽️ Other`, plus legacy unspecified note when applicable)
+- **Meal History Table:**
+  - Clear `Date | Afternoon | Evening | Total` table showing meal selections, custom names, and legacy records (`"Previously recorded – type not specified"`).
+  - Tap any row to jump straight into the Calendar for quick editing.
+
+### 5. Non-Destructive SQLite Schema Migration (v1 → v2)
+- Safely adds `afternoon_type`, `afternoon_custom_name`, `evening_type`, and `evening_custom_name` via `ALTER TABLE` inside `onUpgrade`.
+- Existing user meal records, dates, checkboxes, and settings remain 100% preserved with `NULL` meal types rendered cleanly as `"Previously recorded – type not specified"`.
 
 ### 5. Configurable Settings & Data Management
 - Customize Total Prepaid Meals (e.g., 30, 40, 50 meals for new terms).

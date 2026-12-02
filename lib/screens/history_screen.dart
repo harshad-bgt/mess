@@ -6,6 +6,7 @@ import '../providers/meal_provider.dart';
 import '../providers/settings_provider.dart';
 import '../utils/app_colors.dart';
 import '../utils/date_utils.dart';
+import '../widgets/meal_type_breakdown.dart';
 
 class HistoryScreen extends StatefulWidget {
   final VoidCallback onNavigateToCalendar;
@@ -172,7 +173,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         child: _buildSummaryMetric(
                           icon: Icons.check_circle_rounded,
                           iconColor: AppColors.secondaryDark,
-                          label: 'This Month',
+                          label: 'Total Consumed',
                           value: '${monthSummary.totalConsumed} meals',
                         ),
                       ),
@@ -181,37 +182,59 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         child: _buildSummaryMetric(
                           icon: Icons.hourglass_bottom_rounded,
                           iconColor: AppColors.primary,
-                          label: 'Overall Left',
+                          label: 'Remaining Meals',
                           value: '${monthSummary.overallRemaining} meals',
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 12),
+                  const Divider(height: 1),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Meal Types This Month',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  MealTypeBreakdownRow(
+                    ricePlateCount: monthSummary.ricePlateCount,
+                    andaBhurjiCount: monthSummary.andaBhurjiCount,
+                    otherMealCount: monthSummary.otherMealCount,
+                    unspecifiedMealCount: monthSummary.unspecifiedMealCount,
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 24),
 
-            // List of Meal Entries
+            // History Table Section
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Recorded Entries (${monthMeals.length} days)',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textDark,
+                Expanded(
+                  child: Text(
+                    'Recorded Entries (${monthMeals.length} days)',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textDark,
+                    ),
                   ),
                 ),
-                if (monthMeals.isNotEmpty)
+                if (monthMeals.isNotEmpty) ...[
+                  const SizedBox(width: 8),
                   const Text(
-                    'Tap to edit',
+                    'Tap row to edit',
                     style: TextStyle(
                       fontSize: 12,
                       color: AppColors.textLight,
                     ),
                   ),
+                ],
               ],
             ),
             const SizedBox(height: 12),
@@ -219,19 +242,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
             if (monthMeals.isEmpty)
               _buildEmptyState(context)
             else
-              ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: monthMeals.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 10),
-                itemBuilder: (context, index) {
-                  final meal = monthMeals[index];
-                  return _buildMealHistoryTile(
-                    context: context,
-                    meal: meal,
-                    mealProvider: mealProvider,
-                  );
-                },
+              _buildHistoryTable(
+                context: context,
+                meals: monthMeals,
+                mealProvider: mealProvider,
               ),
             const SizedBox(height: 24),
           ],
@@ -338,188 +352,208 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  Widget _buildMealHistoryTile({
+  Widget _buildHistoryTable({
     required BuildContext context,
-    required Meal meal,
+    required List<Meal> meals,
     required MealProvider mealProvider,
   }) {
-    final mealDate = AppDateUtils.parseIsoDate(meal.mealDate);
-    final isToday = AppDateUtils.isSameDay(mealDate, DateTime.now());
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () {
-          mealProvider.setSelectedDate(mealDate);
-          mealProvider.setFocusedDay(mealDate);
-          widget.onNavigateToCalendar();
-        },
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.015),
-                blurRadius: 6,
-                offset: const Offset(0, 2),
-              ),
-            ],
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.015),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
-          child: Row(
-            children: [
-              // Date Box
-              Container(
-                width: 48,
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                decoration: BoxDecoration(
-                  color: isToday
-                      ? AppColors.primary
-                      : AppColors.secondaryLight,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Column(
-                  children: [
-                    Text(
-                      '${mealDate.day}',
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Column(
+          children: [
+            // Table Header
+            Container(
+              color: AppColors.background,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              child: const Row(
+                children: [
+                  SizedBox(
+                    width: 58,
+                    child: Text(
+                      'Date',
                       style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: isToday ? Colors.white : AppColors.primary,
-                      ),
-                    ),
-                    Text(
-                      DateFormat('EEE').format(mealDate).toUpperCase(),
-                      style: TextStyle(
-                        fontSize: 10,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: isToday ? Colors.white70 : AppColors.primary,
+                        color: AppColors.textMuted,
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      'Afternoon',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Evening',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: 8),
+                  SizedBox(
+                    width: 38,
+                    child: Text(
+                      'Total',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 14),
+            ),
+            const Divider(height: 1),
+            // Table Rows
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: meals.length,
+              separatorBuilder: (_, _) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final meal = meals[index];
+                final mealDate = AppDateUtils.parseIsoDate(meal.mealDate);
+                final isToday = AppDateUtils.isSameDay(mealDate, DateTime.now());
 
-              // Meal Status Badges
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          DateFormat('d MMMM yyyy').format(mealDate),
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textDark,
+                return Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () {
+                      mealProvider.setSelectedDate(mealDate);
+                      mealProvider.setFocusedDay(mealDate);
+                      widget.onNavigateToCalendar();
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          SizedBox(
+                            width: 58,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  DateFormat('dd MMM').format(mealDate),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: isToday
+                                        ? AppColors.primary
+                                        : AppColors.textDark,
+                                  ),
+                                ),
+                                if (isToday)
+                                  const Text(
+                                    'Today',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.secondaryDark,
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
-                        ),
-                        if (isToday) ...[
-                          const SizedBox(width: 6),
-                          const Text(
-                            '(Today)',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.primary,
+                          Expanded(
+                            child: _buildSessionCell(
+                              text: meal.formatSessionDisplay(isAfternoon: true),
+                              isMarked: meal.afternoon,
+                              isUnspecified:
+                                  meal.afternoon && meal.afternoonType == null,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _buildSessionCell(
+                              text: meal.formatSessionDisplay(isAfternoon: false),
+                              isMarked: meal.evening,
+                              isUnspecified:
+                                  meal.evening && meal.eveningType == null,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          SizedBox(
+                            width: 38,
+                            child: Center(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: meal.hasBothMeals
+                                      ? AppColors.secondaryLight
+                                      : AppColors.warningLight,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  '${meal.dailyTotal}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    color: meal.hasBothMeals
+                                        ? AppColors.secondaryDark
+                                        : AppColors.warning,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ],
-                      ],
+                      ),
                     ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        _buildStatusChip(
-                          icon: Icons.wb_sunny_rounded,
-                          label: 'Lunch',
-                          isMarked: meal.afternoon,
-                          activeColor: AppColors.afternoon,
-                        ),
-                        const SizedBox(width: 8),
-                        _buildStatusChip(
-                          icon: Icons.nightlight_round,
-                          label: 'Dinner',
-                          isMarked: meal.evening,
-                          activeColor: AppColors.evening,
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-
-              // Daily Count Badge
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: meal.hasBothMeals
-                      ? AppColors.secondaryLight
-                      : AppColors.warningLight,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  '${meal.dailyTotal} meal${meal.dailyTotal == 1 ? '' : 's'}',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: meal.hasBothMeals
-                        ? AppColors.secondaryDark
-                        : AppColors.warning,
                   ),
-                ),
-              ),
-              const SizedBox(width: 4),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: AppColors.textLight,
-                size: 20,
-              ),
-            ],
-          ),
+                );
+              },
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildStatusChip({
-    required IconData icon,
-    required String label,
+  Widget _buildSessionCell({
+    required String text,
     required bool isMarked,
-    required Color activeColor,
+    required bool isUnspecified,
   }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: isMarked ? activeColor.withValues(alpha: 0.12) : AppColors.background,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(
-          color: isMarked ? activeColor.withValues(alpha: 0.4) : AppColors.border,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            size: 12,
-            color: isMarked ? activeColor : AppColors.textLight,
-          ),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: isMarked ? AppColors.textDark : AppColors.textLight,
-            ),
-          ),
-        ],
+    return Text(
+      text,
+      style: TextStyle(
+        fontSize: 12,
+        fontWeight: isMarked ? FontWeight.w600 : FontWeight.w400,
+        color: !isMarked
+            ? AppColors.textLight
+            : (isUnspecified ? AppColors.warning : AppColors.textDark),
       ),
     );
   }

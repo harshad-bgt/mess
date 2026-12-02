@@ -383,7 +383,7 @@ class SettingsScreen extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            'Version 1.0.0 • Offline-First',
+                            'Version 1.1.0 • Offline-First',
                             style: TextStyle(
                               fontSize: 12,
                               color: AppColors.textMuted,

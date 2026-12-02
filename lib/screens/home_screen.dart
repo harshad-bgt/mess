@@ -4,8 +4,10 @@ import '../providers/meal_provider.dart';
 import '../providers/settings_provider.dart';
 import '../utils/app_colors.dart';
 import '../utils/date_utils.dart';
+import '../utils/meal_workflow_helper.dart';
 import '../widgets/dashboard_stat_card.dart';
 import '../widgets/meal_card.dart';
+import '../widgets/meal_type_breakdown.dart';
 import '../widgets/progress_card.dart';
 import 'settings_screen.dart';
 
@@ -131,28 +133,30 @@ class HomeScreen extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _getTimeGreeting(),
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textMuted,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _getTimeGreeting(),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textMuted,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        AppDateUtils.fullReadableFormat.format(now),
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textDark,
-                          letterSpacing: -0.3,
+                        const SizedBox(height: 2),
+                        Text(
+                          AppDateUtils.fullReadableFormat.format(now),
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textDark,
+                            letterSpacing: -0.3,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -166,12 +170,14 @@ class HomeScreen extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    "Today's Meals",
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textDark,
+                  const Expanded(
+                    child: Text(
+                      "Today's Meals",
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textDark,
+                      ),
                     ),
                   ),
                   TextButton.icon(
@@ -197,12 +203,32 @@ class HomeScreen extends StatelessWidget {
               MealCard(
                 type: MealType.afternoon,
                 isMarked: isAfternoonMarked,
-                onChanged: (_) {
-                  mealProvider.toggleAfternoonMeal(
-                    DateTime.now(),
-                    settingsProvider,
+                mealTypeLabel: isAfternoonMarked
+                    ? todayMeal?.formatSessionDisplay(
+                        isAfternoon: true,
+                        includeEmoji: true,
+                      )
+                    : null,
+                isUnspecifiedLegacy:
+                    isAfternoonMarked && todayMeal?.afternoonType == null,
+                onChanged: (value) {
+                  MealWorkflowHelper.handleMealToggle(
+                    context: context,
+                    date: now,
+                    sessionType: MealType.afternoon,
+                    newValue: value,
                   );
                 },
+                onEdit: isAfternoonMarked
+                    ? () {
+                        MealWorkflowHelper.handleMealEdit(
+                          context: context,
+                          date: now,
+                          sessionType: MealType.afternoon,
+                          existingMeal: todayMeal,
+                        );
+                      }
+                    : null,
               ),
               const SizedBox(height: 12),
 
@@ -210,12 +236,32 @@ class HomeScreen extends StatelessWidget {
               MealCard(
                 type: MealType.evening,
                 isMarked: isEveningMarked,
-                onChanged: (_) {
-                  mealProvider.toggleEveningMeal(
-                    DateTime.now(),
-                    settingsProvider,
+                mealTypeLabel: isEveningMarked
+                    ? todayMeal?.formatSessionDisplay(
+                        isAfternoon: false,
+                        includeEmoji: true,
+                      )
+                    : null,
+                isUnspecifiedLegacy:
+                    isEveningMarked && todayMeal?.eveningType == null,
+                onChanged: (value) {
+                  MealWorkflowHelper.handleMealToggle(
+                    context: context,
+                    date: now,
+                    sessionType: MealType.evening,
+                    newValue: value,
                   );
                 },
+                onEdit: isEveningMarked
+                    ? () {
+                        MealWorkflowHelper.handleMealEdit(
+                          context: context,
+                          date: now,
+                          sessionType: MealType.evening,
+                          existingMeal: todayMeal,
+                        );
+                      }
+                    : null,
               ),
               const SizedBox(height: 26),
 
@@ -315,6 +361,45 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 16),
+
+              // Meal Type Breakdown Card
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: AppColors.border),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.02),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Consumed by Meal Type',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textDark,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    MealTypeBreakdownRow(
+                      ricePlateCount: calculation.ricePlateCount,
+                      andaBhurjiCount: calculation.andaBhurjiCount,
+                      otherMealCount: calculation.otherMealCount,
+                      unspecifiedMealCount: calculation.unspecifiedMealCount,
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 24),
             ],

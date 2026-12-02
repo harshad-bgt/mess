@@ -74,6 +74,7 @@ class NotificationService {
     required bool isAfternoonMarkedToday,
     required bool isEveningMarkedToday,
   }) async {
+    if (!_isInitialized) return;
     if (!settings.notificationsEnabled) {
       await cancelAllReminders();
       return;

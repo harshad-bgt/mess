@@ -106,23 +106,95 @@ class MealProvider with ChangeNotifier {
     notifyListeners();
   }
 
+  /// Mark a meal session (Afternoon or Evening) as consumed with optional type.
+  Future<void> markMealConsumed({
+    required DateTime date,
+    required bool isAfternoon,
+    required SettingsProvider settingsProvider,
+    MealFoodType? foodType,
+    String? customName,
+  }) async {
+    final dateKey = AppDateUtils.toIsoDate(date);
+    final existing = _mealsMap[dateKey];
+    final normalizedCustom =
+        foodType == MealFoodType.other && (customName?.trim().isNotEmpty ?? false)
+            ? customName!.trim()
+            : null;
+
+    await _saveMealRecord(
+      dateKey: dateKey,
+      afternoon: isAfternoon ? true : (existing?.afternoon ?? false),
+      evening: isAfternoon ? (existing?.evening ?? false) : true,
+      afternoonType: isAfternoon ? foodType : existing?.afternoonType,
+      afternoonCustomName:
+          isAfternoon ? normalizedCustom : existing?.afternoonCustomName,
+      eveningType: isAfternoon ? existing?.eveningType : foodType,
+      eveningCustomName:
+          isAfternoon ? existing?.eveningCustomName : normalizedCustom,
+      settingsProvider: settingsProvider,
+    );
+  }
+
+  /// Update the selected meal type/custom name for an already consumed session.
+  /// Does not change the total consumed meal count when session is already marked.
+  Future<void> updateMealType({
+    required DateTime date,
+    required bool isAfternoon,
+    required MealFoodType foodType,
+    String? customName,
+    required SettingsProvider settingsProvider,
+  }) async {
+    await markMealConsumed(
+      date: date,
+      isAfternoon: isAfternoon,
+      settingsProvider: settingsProvider,
+      foodType: foodType,
+      customName: customName,
+    );
+  }
+
+  /// Unmark a meal session, clearing its meal type and custom meal name.
+  Future<void> unmarkMeal({
+    required DateTime date,
+    required bool isAfternoon,
+    required SettingsProvider settingsProvider,
+  }) async {
+    final dateKey = AppDateUtils.toIsoDate(date);
+    final existing = _mealsMap[dateKey];
+    if (existing == null) return;
+
+    await _saveMealRecord(
+      dateKey: dateKey,
+      afternoon: isAfternoon ? false : existing.afternoon,
+      evening: isAfternoon ? existing.evening : false,
+      afternoonType: isAfternoon ? null : existing.afternoonType,
+      afternoonCustomName: isAfternoon ? null : existing.afternoonCustomName,
+      eveningType: isAfternoon ? existing.eveningType : null,
+      eveningCustomName: isAfternoon ? existing.eveningCustomName : null,
+      settingsProvider: settingsProvider,
+    );
+  }
+
   /// Toggle Afternoon Meal for a specific date
   Future<void> toggleAfternoonMeal(
     DateTime date,
     SettingsProvider settingsProvider,
   ) async {
     final dateKey = AppDateUtils.toIsoDate(date);
-    final existing = _mealsMap[dateKey];
-
-    final newAfternoon = !(existing?.afternoon ?? false);
-    final newEvening = existing?.evening ?? false;
-
-    await _saveMealState(
-      dateKey: dateKey,
-      afternoon: newAfternoon,
-      evening: newEvening,
-      settingsProvider: settingsProvider,
-    );
+    final isMarked = _mealsMap[dateKey]?.afternoon ?? false;
+    if (isMarked) {
+      await unmarkMeal(
+        date: date,
+        isAfternoon: true,
+        settingsProvider: settingsProvider,
+      );
+    } else {
+      await markMealConsumed(
+        date: date,
+        isAfternoon: true,
+        settingsProvider: settingsProvider,
+      );
+    }
   }
 
   /// Toggle Evening Meal for a specific date
@@ -131,36 +203,45 @@ class MealProvider with ChangeNotifier {
     SettingsProvider settingsProvider,
   ) async {
     final dateKey = AppDateUtils.toIsoDate(date);
-    final existing = _mealsMap[dateKey];
-
-    final newAfternoon = existing?.afternoon ?? false;
-    final newEvening = !(existing?.evening ?? false);
-
-    await _saveMealState(
-      dateKey: dateKey,
-      afternoon: newAfternoon,
-      evening: newEvening,
-      settingsProvider: settingsProvider,
-    );
+    final isMarked = _mealsMap[dateKey]?.evening ?? false;
+    if (isMarked) {
+      await unmarkMeal(
+        date: date,
+        isAfternoon: false,
+        settingsProvider: settingsProvider,
+      );
+    } else {
+      await markMealConsumed(
+        date: date,
+        isAfternoon: false,
+        settingsProvider: settingsProvider,
+      );
+    }
   }
 
-  Future<void> _saveMealState({
+  Future<void> _saveMealRecord({
     required String dateKey,
     required bool afternoon,
     required bool evening,
+    required MealFoodType? afternoonType,
+    required String? afternoonCustomName,
+    required MealFoodType? eveningType,
+    required String? eveningCustomName,
     required SettingsProvider settingsProvider,
   }) async {
     final existing = _mealsMap[dateKey];
 
     if (!afternoon && !evening) {
-      // Both unmarked: we can either delete from db or keep with 0,0
-      // Deleting cleans up empty rows while preserving state
       await _repository.deleteMeal(dateKey);
       _mealsMap.remove(dateKey);
     } else {
       final updatedMeal = (existing ?? Meal(mealDate: dateKey)).copyWith(
         afternoon: afternoon,
         evening: evening,
+        afternoonType: afternoon ? afternoonType : null,
+        afternoonCustomName: afternoon ? afternoonCustomName : null,
+        eveningType: evening ? eveningType : null,
+        eveningCustomName: evening ? eveningCustomName : null,
       );
       await _repository.saveMeal(updatedMeal);
       _mealsMap[dateKey] = updatedMeal;

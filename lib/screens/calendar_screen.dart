@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/meal.dart';
 import '../providers/meal_provider.dart';
-import '../providers/settings_provider.dart';
 import '../utils/app_colors.dart';
 import '../utils/date_utils.dart';
+import '../utils/meal_workflow_helper.dart';
 import '../widgets/calendar_widget.dart';
 import '../widgets/meal_card.dart';
 
@@ -14,7 +14,6 @@ class CalendarScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mealProvider = context.watch<MealProvider>();
-    final settingsProvider = context.watch<SettingsProvider>();
 
     final selectedDate = mealProvider.selectedDate;
     final focusedDay = mealProvider.focusedDay;
@@ -24,6 +23,15 @@ class CalendarScreen extends StatelessWidget {
     final bool isAfternoonMarked = selectedMeal?.afternoon ?? false;
     final bool isEveningMarked = selectedMeal?.evening ?? false;
     final bool isToday = AppDateUtils.isSameDay(selectedDate, DateTime.now());
+
+    final afternoonDisplay = selectedMeal?.formatSessionDisplay(
+      isAfternoon: true,
+      includeEmoji: true,
+    );
+    final eveningDisplay = selectedMeal?.formatSessionDisplay(
+      isAfternoon: false,
+      includeEmoji: true,
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -86,32 +94,26 @@ class CalendarScreen extends StatelessWidget {
 
             // Indicator Legend
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: AppColors.border),
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
+              child: Wrap(
+                alignment: WrapAlignment.spaceAround,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 6,
                 children: [
                   _buildLegendItem(
                     color: AppColors.secondary,
                     label: 'Both Meals (2)',
                   ),
-                  Container(
-                    width: 1,
-                    height: 14,
-                    color: AppColors.divider,
-                  ),
                   _buildLegendItem(
                     color: AppColors.warning,
                     label: 'Single Meal (1)',
-                  ),
-                  Container(
-                    width: 1,
-                    height: 14,
-                    color: AppColors.divider,
                   ),
                   _buildLegendItem(
                     color: AppColors.textLight,
@@ -122,14 +124,17 @@ class CalendarScreen extends StatelessWidget {
             ),
             const SizedBox(height: 20),
 
-            // Selected Date Header
+            // Selected Date Header & Meal Type Details
             Row(
               children: [
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
                         children: [
                           Text(
                             AppDateUtils.fullReadableFormat.format(selectedDate),
@@ -139,8 +144,7 @@ class CalendarScreen extends StatelessWidget {
                               color: AppColors.textDark,
                             ),
                           ),
-                          if (isToday) ...[
-                            const SizedBox(width: 8),
+                          if (isToday)
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 8,
@@ -159,7 +163,6 @@ class CalendarScreen extends StatelessWidget {
                                 ),
                               ),
                             ),
-                          ],
                         ],
                       ),
                       const SizedBox(height: 2),
@@ -178,18 +181,67 @@ class CalendarScreen extends StatelessWidget {
                 ),
               ],
             ),
+            const SizedBox(height: 10),
+
+            // Selected-date meal-type details card
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildDateDetailRow(
+                    label: 'Afternoon',
+                    value: selectedMeal?.formatSessionDisplay(isAfternoon: true) ??
+                        Meal.notMarkedLabel,
+                    isMarked: isAfternoonMarked,
+                    isUnspecified:
+                        isAfternoonMarked && selectedMeal?.afternoonType == null,
+                  ),
+                  const SizedBox(height: 6),
+                  _buildDateDetailRow(
+                    label: 'Evening',
+                    value: selectedMeal?.formatSessionDisplay(isAfternoon: false) ??
+                        Meal.notMarkedLabel,
+                    isMarked: isEveningMarked,
+                    isUnspecified:
+                        isEveningMarked && selectedMeal?.eveningType == null,
+                  ),
+                ],
+              ),
+            ),
             const SizedBox(height: 14),
 
             // Afternoon Meal Card
             MealCard(
               type: MealType.afternoon,
               isMarked: isAfternoonMarked,
-              onChanged: (_) {
-                mealProvider.toggleAfternoonMeal(
-                  selectedDate,
-                  settingsProvider,
+              mealTypeLabel: isAfternoonMarked ? afternoonDisplay : null,
+              isUnspecifiedLegacy:
+                  isAfternoonMarked && selectedMeal?.afternoonType == null,
+              onChanged: (value) {
+                MealWorkflowHelper.handleMealToggle(
+                  context: context,
+                  date: selectedDate,
+                  sessionType: MealType.afternoon,
+                  newValue: value,
                 );
               },
+              onEdit: isAfternoonMarked
+                  ? () {
+                      MealWorkflowHelper.handleMealEdit(
+                        context: context,
+                        date: selectedDate,
+                        sessionType: MealType.afternoon,
+                        existingMeal: selectedMeal,
+                      );
+                    }
+                  : null,
             ),
             const SizedBox(height: 12),
 
@@ -197,17 +249,68 @@ class CalendarScreen extends StatelessWidget {
             MealCard(
               type: MealType.evening,
               isMarked: isEveningMarked,
-              onChanged: (_) {
-                mealProvider.toggleEveningMeal(
-                  selectedDate,
-                  settingsProvider,
+              mealTypeLabel: isEveningMarked ? eveningDisplay : null,
+              isUnspecifiedLegacy:
+                  isEveningMarked && selectedMeal?.eveningType == null,
+              onChanged: (value) {
+                MealWorkflowHelper.handleMealToggle(
+                  context: context,
+                  date: selectedDate,
+                  sessionType: MealType.evening,
+                  newValue: value,
                 );
               },
+              onEdit: isEveningMarked
+                  ? () {
+                      MealWorkflowHelper.handleMealEdit(
+                        context: context,
+                        date: selectedDate,
+                        sessionType: MealType.evening,
+                        existingMeal: selectedMeal,
+                      );
+                    }
+                  : null,
             ),
             const SizedBox(height: 24),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildDateDetailRow({
+    required String label,
+    required String value,
+    required bool isMarked,
+    required bool isUnspecified,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 78,
+          child: Text(
+            '$label:',
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textMuted,
+            ),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: isMarked ? FontWeight.w700 : FontWeight.w500,
+              color: !isMarked
+                  ? AppColors.textLight
+                  : (isUnspecified ? AppColors.warning : AppColors.textDark),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
